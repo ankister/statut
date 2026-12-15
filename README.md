@@ -12,6 +12,7 @@
 - **En-tête personnalisable** : titre, texte et icône
 - **10 thèmes** sombres et clairs, avec un bouton clair / sombre pour les visiteurs
 - **Légère** : environ 14 Ko avec les logos, aucune dépendance, aucun appel à un autre site
+- **Statistiques Umami** en option : le script n'est ajouté que si tu le configures
 
 | Administration | Téléphone |
 |---|---|
@@ -39,6 +40,15 @@ Installe-la de préférence sur une autre machine que celle des services : la pa
 | `PUID` / `PGID` | Propriétaire des données | `99` / `100` (Unraid) ; souvent `1000` sur Debian |
 
 Pour construire l'image toi-même : `docker build -t statut .`
+
+## Statistiques Umami (facultatif)
+
+Dans l'onglet **Réglages**, section **Statistiques Umami**, renseigne :
+
+- l'**adresse du script**, par exemple `https://umami.exemple.fr/script.js` ;
+- l'**identifiant du site** (`data-website-id`), visible dans Umami.
+
+Le script est alors ajouté dans le `<head>` de la page publique, et la politique de sécurité (CSP) autorise l'envoi des visites vers l'adresse de ton Umami. Laisse les deux champs vides pour ne rien charger : la page ne fait alors aucun appel à un autre site.
 
 ## Comment l'état est calculé
 
