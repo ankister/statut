@@ -1,0 +1,67 @@
+# Vérifie que l'image démarre, puis la publie sur ghcr.io à chaque mise à jour de main.
+name: Image Docker
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Construire l'image de test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: statut:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Vérifier que le container démarre
+        run: |
+          mkdir -p essai
+          docker run -d --name essai --init --security-opt no-new-privileges:true --memory 256m -p 3040:3000 -v "$PWD/essai:/data" statut:test
+          for i in $(seq 20); do curl -fs http://localhost:3040/sante && break; sleep 1; done
+          curl -fs http://localhost:3040/ | grep -q '<h1>Statut</h1>'
+          curl -fs http://localhost:3040/admin | grep -q admin.js
+          curl -fs http://localhost:3040/icones/plex.svg -o /dev/null
+          docker exec essai sh -c 'wget -qO- http://127.0.0.1:3000/sante'
+          docker logs essai | grep -q 'saisis ce code'
+          test "$(stat -c %u essai/statut.json)" = 99
+          docker rm -f essai
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/statut
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=semver,pattern={{version}}
+
+      - name: Publier
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha

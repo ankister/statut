@@ -1,0 +1,17 @@
+services:
+  statut:
+    image: ghcr.io/ankister/statut:latest
+    container_name: statut
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: Europe/Paris
+      PUID: "99"
+      PGID: "100"
+    ports:
+      - "3040:3000"
+    volumes:
+      - /mnt/user/appdata/statut/data:/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
