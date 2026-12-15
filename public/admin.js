@@ -153,11 +153,13 @@ function settingsTab() {
   }
   preview();
   const modes = [['auto', 'Comme l’appareil'], ['sombre', 'Toujours sombre'], ['clair', 'Toujours clair']].map(([k, t]) => h('label', { class: 'coche' }, h('input', { type: 'radio', name: 'mode', checked: v.mode === k, onchange: () => { v.mode = k; if (k !== 'auto') { view = k === 'clair' ? 'light' : 'dark'; preview(); } } }), t));
+  const uScript = input(v.umamiScript, { type: 'url', maxlength: 500, placeholder: 'https://umami.exemple.fr/script.js' }), uId = input(v.umamiId, { maxlength: 36, placeholder: '1a2b3c4d-1a2b-1a2b-1a2b-1a2b3c4d5e6f', spellcheck: 'false' });
   const c = input('', { type: 'password', autocomplete: 'current-password', required: true }), n = input('', { type: 'password', autocomplete: 'new-password', minlength: 10, required: true });
   return h('div', { class: 'cols' }, form('', async () => {
-    const s = await api('PUT', 'settings', { ...v, title: title.value, intro: intro.value, interval: Number(every.value) });
+    const s = await api('PUT', 'settings', { ...v, title: title.value, intro: intro.value, interval: Number(every.value), umamiScript: uScript.value, umamiId: uId.value });
     document.getElementById('theme').href = '/theme.css?' + Date.now(); update(s, 'Réglages enregistrés');
-  }, h('h3', {}, 'En-tête'), field('Titre de la page', title), field('Texte sous le titre (facultatif)', intro), h('fieldset', {}, h('legend', {}, 'Icône (facultatif) : PNG, JPG, WebP ou SVG, 1 Mo maximum'), lbox, lerr), h('h3', {}, 'Surveillance'), field('Vérifier toutes les (secondes)', every), h('fieldset', {}, h('legend', {}, 'Affichage par défaut'), h('div', { class: 'choix' }, modes)), h('h3', {}, 'Thème sombre'), swatches('dark'), h('h3', {}, 'Thème clair'), swatches('light'), h('button', { class: 'fort' }, 'Enregistrer')),
+  }, h('h3', {}, 'En-tête'), field('Titre de la page', title), field('Texte sous le titre (facultatif)', intro), h('fieldset', {}, h('legend', {}, 'Icône (facultatif) : PNG, JPG, WebP ou SVG, 1 Mo maximum'), lbox, lerr), h('h3', {}, 'Surveillance'), field('Vérifier toutes les (secondes)', every), h('fieldset', {}, h('legend', {}, 'Affichage par défaut'), h('div', { class: 'choix' }, modes)), h('h3', {}, 'Thème sombre'), swatches('dark'), h('h3', {}, 'Thème clair'), swatches('light'),
+    h('h3', {}, 'Statistiques Umami (facultatif)'), h('p', { class: 'gris' }, 'Remplis les deux champs pour ajouter le script de suivi à la page publique. Laisse-les vides pour ne rien charger.'), field('Adresse du script', uScript), field('Identifiant du site (data-website-id)', uId), h('button', { class: 'fort' }, 'Enregistrer')),
     h('div', { class: 'pile' }, box, form('carte', async () => { await api('POST', 'password', { current: c.value, password: n.value }); c.value = n.value = ''; toast('Mot de passe changé'); }, h('h3', {}, 'Changer le mot de passe'), field('Mot de passe actuel', c), field('Nouveau mot de passe (10 caractères minimum)', n), h('button', {}, 'Changer')),
       h('button', { type: 'button', onclick: act(async () => { await api('POST', 'logout'); S = null; start(); }) }, 'Se déconnecter')));
 }

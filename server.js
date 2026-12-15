@@ -39,7 +39,7 @@ const DB = path.join(DATA, 'statut.json'), AUTH = path.join(DATA, 'acces.json');
 const id = () => crypto.randomBytes(6).toString('hex');
 
 const DEFAULTS = {
-  settings: { title: 'Statut', intro: '', logo: '', mode: 'auto', dark: 'Ardoise', light: 'Clair', interval: 60 },
+  settings: { title: 'Statut', intro: '', logo: '', mode: 'auto', dark: 'Ardoise', light: 'Clair', interval: 60, umamiScript: '', umamiId: '' },
   services: [
     ['Jellyfin', 'Films et séries', 'jellyfin'], ['Plex', 'Films et séries', 'plex'], ['Karakeep', 'Liens et favoris', 'karakeep'],
     ['Kavita', 'Livres et BD', 'kavita'], ['FreshRSS', 'Fil d’actualités', 'freshrss'], ['Mealie', 'Recettes', 'mealie']
@@ -266,7 +266,10 @@ async function api(req, res, p) {
     if (!['auto', 'sombre', 'clair'].includes(b.mode) || !Object.hasOwn(DARK, b.dark) || !Object.hasOwn(LIGHT, b.light)) throw new Bad('Thème inconnu.');
     if (!Number.isInteger(n) || n < 30 || n > 3600) throw new Bad('Fréquence : entre 30 et 3600 secondes.');
     const old = db.settings.logo, logo = /\./.test(b.logo || '') ? icon(b.logo) : '';
-    db.settings = { title: str(b.title, 60, 'Titre', true), intro: str(b.intro, 300, 'Texte'), logo, mode: b.mode, dark: b.dark, light: b.light, interval: n };
+    const umamiScript = link(b.umamiScript, 'Adresse du script Umami'), umamiId = str(b.umamiId, 36, 'Identifiant du site Umami').toLowerCase();
+    if (umamiId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(umamiId)) throw new Bad('Identifiant du site Umami : il ressemble à 1a2b3c4d-1a2b-1a2b-1a2b-1a2b3c4d5e6f.');
+    if (!umamiScript !== !umamiId) throw new Bad('Umami : renseigne l’adresse du script et l’identifiant du site, ou laisse les deux vides.');
+    db.settings = { title: str(b.title, 60, 'Titre', true), intro: str(b.intro, 300, 'Texte'), logo, mode: b.mode, dark: b.dark, light: b.light, interval: n, umamiScript, umamiId };
     save(); loop();
     if (old && old !== logo && !db.services.some(s => s.icon === old)) fs.rmSync(path.join(UPLOADS, old), { force: true });
     return json(req, res, state());
@@ -305,9 +308,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/') {
       const nonce = crypto.randomBytes(12).toString('base64');
       const key = JSON.stringify([db, [...live], lastCheck, Math.floor(Date.now() / 60000)]);
+      // Umami envoie ses visites au site qui sert son script : seule cette origine est ajoutée
+      const umami = db.settings.umamiScript && db.settings.umamiId ? ' ' + new URL(db.settings.umamiScript).origin : '';
       return send(req, res, 200, 'text/html; charset=utf-8', renderPage({ db, live, lastCheck, nonce }), {
         'Cache-Control': 'no-store', 'X-Statut': sha(key).slice(0, 12),
-        'Content-Security-Policy': `default-src 'none'; img-src 'self'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+        'Content-Security-Policy': `default-src 'none'; img-src 'self'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'${umami}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
       });
     }
     if (p === '/sante') return send(req, res, 200, 'text/plain', 'ok', { 'Cache-Control': 'no-store' });
